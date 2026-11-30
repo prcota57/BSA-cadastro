@@ -308,7 +308,7 @@
     <div class="card" id="barsCat"></div>
     <div class="sec-title">Melhores e piores negócios</div>
     <div id="ranking"></div>
-    <div class="sec-title">Seus prestadores <small>montado sozinho dos lançamentos</small></div>
+    <div class="sec-title">Seus prestadores <small>toque pra ver e corrigir</small></div>
     <div id="prestadores"></div>
   </section>
 
@@ -449,7 +449,7 @@ const firebaseConfig = {
   messagingSenderId: "455452879388",
   appId: "1:455452879388:web:7135d93c116b2fe7cfcdd9"
 };
-const VERSAO = '2026-11-30 07:05';   // atualize a cada publicação
+const VERSAO = '2026-11-30 07:26';   // atualize a cada publicação
 const COL_CARROS = 'garagemCarrosRonaldo';
 const COL_LANC   = 'garagemLancamentosRonaldo';
 const COL_FOTOS  = 'garagemFotosRonaldo';
@@ -745,26 +745,79 @@ function renderPainel(){
   $('ranking').innerHTML = lista.map((x,i)=>cardCarro(x.c, x, (vend.length>4 && i===3)?'👎 ':(i===0?'🏆 ':''))).join('');
 }
 
+function chaveForn(f){ return norm(f).replace(/\b(ltda|me|eireli|epp|sa|s\/a)\b\.?/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+function canonForn(f){
+  f = (f||'').trim(); if(!f) return '';
+  const al = CFG.aliasForn || {};
+  return al[chaveForn(f)] || f;
+}
+// prestador efetivo do lançamento: o que você falou/escreveu, ou "Posto de gasolina" pra combustível
+function fornecedorDe(l){
+  const f = canonForn(l.fornecedor);
+  if(f) return f;
+  if(l.tipo!=='km' && l.categoria==='combustivel') return 'Posto de gasolina';
+  return '';
+}
+function tipoGasto(l){
+  if(l.tipo==='km') return 'Deslocamento';
+  if(l.categoria==='combustivel') return 'Combustível';
+  if(l.categoria==='pecas') return 'Peças';
+  if(CATS[l.categoria] && CATS[l.categoria].reparo) return 'Serviço';
+  return 'Outros';
+}
 function fornecedores(){
   const m = {};
   lancs.forEach(l=>{
-    const f = (l.fornecedor||'').trim(); if(!f) return;
-    const k = norm(f).replace(/\b(ltda|me|eireli|epp|sa|s\/a)\b\.?/g,'').replace(/\s+/g,' ').trim();
-    const o = m[k] = m[k] || {n:f, total:0, qtd:0, carros:{}, cats:{}, ult:''};
+    const f = fornecedorDe(l); if(!f) return;
+    const k = chaveForn(f);
+    const o = m[k] = m[k] || {n:f, total:0, qtd:0, carros:{}, cats:{}, tipos:{}, ult:''};
     o.total += num(l.valor); o.qtd++; o.carros[l.carroId]=1;
     const c = l.tipo==='km'?'km':(l.categoria||'outros'); o.cats[c]=(o.cats[c]||0)+1;
+    const tg = tipoGasto(l); o.tipos[tg]=(o.tipos[tg]||0)+num(l.valor);
     if((l.data||'')>o.ult) o.ult = l.data||'';
   });
   return Object.values(m);
 }
+function semPrestador(){ return lancs.filter(l=>l.tipo!=='km' && !fornecedorDe(l)); }
+function resumoTipos(t){ return Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${brlShort(v)}`).join(' • '); }
 function renderPrestadores(){
   const fs = fornecedores().sort((a,b)=>b.total-a.total);
-  if(!fs.length){ $('prestadores').innerHTML = '<div class="card loading">Quando você falar "no Zé", "na Auto Peças Silva" ou tirar foto de nota, os prestadores aparecem aqui com quanto você já gastou com cada um.</div>'; return; }
-  $('prestadores').innerHTML = '<div class="card">'+fs.slice(0,8).map(f=>{
+  const sem = semPrestador();
+  let h = '';
+  if(fs.length) h += '<div class="card">'+fs.map(f=>{
     const cat = Object.entries(f.cats).sort((a,b)=>b[1]-a[1])[0][0];
     const nc = Object.keys(f.carros).length;
-    return `<div class="lanc tap" onclick="verPainel('forn', ${esc(JSON.stringify(f.n))})"><div class="ico">${(CATS[cat]||CATS.outros).i}</div><div class="b"><div class="t">${esc(f.n)}</div><div class="s">${f.qtd} lançamento${f.qtd>1?'s':''} • ${nc} carro${nc>1?'s':''} • último ${fmtData(f.ult)}</div></div><div class="v">${brl(f.total)}</div></div>`;
+    return `<div class="lanc tap" onclick="verPainel('forn', ${esc(JSON.stringify(f.n))})"><div class="ico">${f.n==='Posto de gasolina'||/^posto/i.test(f.n)?'⛽':(CATS[cat]||CATS.outros).i}</div><div class="b"><div class="t">${esc(f.n)}</div><div class="s">${resumoTipos(f.tipos)} • ${nc} carro${nc>1?'s':''}</div></div><div class="v">${brl(f.total)} ›</div></div>`;
   }).join('')+'</div>';
+  if(sem.length) h += `<div class="alerta tap" onclick="verPainel('semForn')"><span class="i">❓</span><div><b>${sem.length} gasto${sem.length>1?'s':''} sem prestador</b> (${brl(sum(sem.map(l=>l.valor)))}). Toque pra dizer onde foi cada um — ex.: peças do Ferro Velho.</div></div>`;
+  if(!h) h = '<div class="card loading">Fale "no Mousas", "no ferro velho", "posto Ipiranga" — os prestadores aparecem aqui com quanto você gastou em cada um.</div>';
+  $('prestadores').innerHTML = h;
+}
+function salvarCfgRemoto(){ localStorage.setItem('garagemCfg', JSON.stringify(CFG)); db.collection(COL_CFG).doc('config').set(CFG).catch(()=>{}); }
+// renomear/juntar: troca o prestador em todos os gastos e lembra o apelido pras próximas vezes
+function juntarPrestador(antigo, novo){
+  novo = (novo||'').trim(); if(!novo){ toast('Escreva o nome'); return; }
+  const ka = chaveForn(antigo);
+  const ls = lancs.filter(l=>chaveForn(fornecedorDe(l))===ka);
+  const batch = db.batch();
+  ls.forEach(l=>batch.update(db.collection(COL_LANC).doc(l._id), {fornecedor:novo}));
+  batch.commit();
+  if(antigo!=='Posto de gasolina' && chaveForn(novo)!==ka){ CFG.aliasForn = Object.assign({}, CFG.aliasForn||{}); CFG.aliasForn[ka] = novo; Object.keys(CFG.aliasForn).forEach(k=>{ if(CFG.aliasForn[k]===antigo) CFG.aliasForn[k]=novo; }); salvarCfgRemoto(); }
+  fecharModal(); vibra(80); toast(`✅ ${ls.length} gasto(s) agora em "${novo}"`);
+}
+function aplicarPrestadorMarcados(){
+  const nome = ($('spNome').value||'').trim();
+  const ids = Array.from(document.querySelectorAll('.spChk.on')).map(x=>x.dataset.id);
+  if(!ids.length){ toast('Marque os gastos'); return; }
+  if(!nome){ toast('Escreva o prestador'); $('spNome').focus(); return; }
+  const final = canonForn(nome);
+  const batch = db.batch(); ids.forEach(id=>batch.update(db.collection(COL_LANC).doc(id), {fornecedor:final})); batch.commit();
+  fecharModal(); vibra(80); toast(`✅ ${ids.length} gasto(s) em "${final}"`);
+}
+function chipsPrestadores(alvo){
+  const fs = fornecedores().sort((a,b)=>b.qtd-a.qtd).map(f=>f.n).filter(n=>n!=='Posto de gasolina');
+  ['Ferro Velho','Posto de gasolina'].forEach(n=>{ if(!fs.some(x=>chaveForn(x)===chaveForn(n))) fs.push(n); });
+  return `<div class="chip-row" style="margin-top:8px">${fs.slice(0,10).map(n=>`<div class="chip" onclick="$('${alvo}').value=this.textContent">${esc(n)}</div>`).join('')}</div>`;
 }
 
 /* ================= DETALHE DOS ITENS DO PAINEL ================= */
@@ -825,10 +878,23 @@ function verPainel(tipo, arg){
     vazio='Nenhuma venda nesse mês.';
   }
   if(tipo==='forn'){
-    const k = norm(arg).replace(/\b(ltda|me|eireli|epp|sa|s\/a)\b\.?/g,'').replace(/\s+/g,' ').trim();
-    const ls = lancs.filter(l=>l.fornecedor && norm(l.fornecedor).replace(/\b(ltda|me|eireli|epp|sa|s\/a)\b\.?/g,'').replace(/\s+/g,' ').trim()===k);
-    titulo='👷 '+esc(arg); resumo=`${ls.length} lançamento(s) • ${brl(sum(ls.map(l=>l.valor)),true)} no total`;
-    corpo = listaLanc(ls);
+    const k = chaveForn(arg);
+    const ls = lancs.filter(l=>chaveForn(fornecedorDe(l))===k);
+    const tipos = {}; ls.forEach(l=>{ const t=tipoGasto(l); tipos[t]=(tipos[t]||0)+num(l.valor); });
+    titulo='👷 '+esc(arg); resumo=`${ls.length} lançamento(s) • <b>${brl(sum(ls.map(l=>l.valor)),true)}</b> no total`;
+    corpo = `<div style="padding:8px 0">${Object.entries(tipos).sort((a,b)=>b[1]-a[1]).map(([t,v])=>`<div class="bar-row"><div class="t"><span>${{'Peças':'⚙️','Serviço':'🔧','Combustível':'⛽','Deslocamento':'🚗','Outros':'📦'}[t]} ${t}</span><span>${brl(v,true)}</span></div></div>`).join('')}</div>` + listaLanc(ls);
+    corpo += `</div><div class="card" style="margin-top:10px"><b style="font-family:'Space Grotesk'">✏️ Renomear ou juntar</b>
+      <div class="hint">Escreva o nome certo, ou toque num prestador que já existe pra juntar os dois. Todos os gastos acima passam pro nome novo, e o app lembra pras próximas vezes.</div>
+      <input type="text" id="fpNovo" value="${esc(arg)}" style="margin-top:8px">${chipsPrestadores('fpNovo')}
+      <button class="btn btn-dark" onclick="juntarPrestador(${esc(JSON.stringify(arg))}, $('fpNovo').value)">Salvar nome</button>`;
+  }
+  if(tipo==='semForn'){
+    const ls = semPrestador();
+    titulo='❓ Gastos sem prestador'; resumo='Marque os gastos, escolha onde foi e toque em Aplicar.';
+    corpo = ls.map(l=>{ const c=CATS[l.categoria]||CATS.outros; return `<div class="check-item spChk" data-id="${l._id}" onclick="this.classList.toggle('on'); this.querySelector('.bx').textContent=this.classList.contains('on')?'✓':''"><div class="bx"></div><div style="flex:1; min-width:0"><div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${c.i} ${esc(l.descricao||c.n)}</div><div class="hint" style="margin:0">${nomeC(l.carroId)} • ${fmtData(l.data)}</div></div><b class="num">${brl(l.valor)}</b></div>`; }).join('');
+    corpo += `</div><div class="card" style="margin-top:10px"><label style="margin-top:0">Prestador dos marcados</label><input type="text" id="spNome" placeholder="Ex.: Ferro Velho">${chipsPrestadores('spNome')}
+      <button class="btn btn-primary" onclick="aplicarPrestadorMarcados()">Aplicar aos marcados</button>`;
+    vazio='Todos os gastos já têm prestador. 👍';
   }
   abrirModal(`<h2>${titulo}</h2><div class="hint" style="margin-bottom:8px">${resumo}</div>
     <div class="card" style="padding:4px 12px">${corpo || `<div class="loading" style="padding:14px 0">${vazio}</div>`}</div>
@@ -1186,7 +1252,7 @@ function salvarLancamento(){
   lancarCapturaCampos();
   const l = lancEdit;
   const d = {carroId: $('lcCarro').value, tipo: l.tipo==='km'?'km':'gasto', data: $('lcData').value || hojeISO()};
-  d.fornecedor = $('lcForn').value.trim();
+  d.fornecedor = canonForn($('lcForn').value);
   const horasDigitadas = num($('lcHoras').value);
   d.horas = horasDigitadas; d.horasEstimadas = false;
   if(d.tipo==='km'){
@@ -1680,6 +1746,16 @@ function interpretarFala(texto){
   const nomesCarro = carros.map(c=>[c.apelido,c.modelo,c.marca]).flat().filter(Boolean).map(x=>norm(x).split(/\s+/)[0]);
   const mf = texto.match(/\b(?:no|na|do|da|com o|com a|pro|pra|pelo|pela)\s+((?:[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ÿ]+)(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ÿ]+){0,3})/);
   if(mf && !nomesCarro.includes(norm(mf[1]).split(/\s+/)[0])) out.fornecedor = mf[1];
+  if(/ferro velho|ferro-velho/.test(t)) out.fornecedor = 'Ferro Velho';
+  else if(/desmanche|sucata/.test(t)) out.fornecedor = 'Desmanche';
+  const mp = t.match(/\bposto\s+([a-z][a-z0-9]*(?:\s+[a-z][a-z0-9]*)?)/);
+  if(mp && !/^(de|da|do|pra|para|e|com)$/.test(mp[1].split(' ')[0])) out.fornecedor = 'Posto '+tituloCase(mp[1].replace(/\s+(\d.*|reais.*|real.*)$/,''));
+  else if(/\bposto\b/.test(t) && !out.fornecedor) out.fornecedor = 'Posto de gasolina';
+  // nome falado conhecido (ex.: o iPhone escreveu diferente e você já juntou antes)
+  if(!out.fornecedor){ const al = CFG.aliasForn||{}; for(const k of Object.keys(al)){ if(k.length>=3 && new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(t)){ out.fornecedor = al[k]; break; } } }
+  if(!out.fornecedor){ for(const f of fornecedores()){ const k = chaveForn(f.n); if(k.length>=4 && f.n!=='Posto de gasolina' && new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(t)){ out.fornecedor = f.n; break; } } }
+  if(out.fornecedor) out.fornecedor = canonForn(out.fornecedor);
+  if(out.fornecedor==='Ferro Velho' || out.fornecedor==='Desmanche') out.catDefault = 'pecas';
   // valor
   let valor = 0;
   const mMil = semKm.match(/(\d+(?:[.,]\d+)?)\s*mil(?:\s*(?:e\s*)?(\d+))?/);
@@ -1699,6 +1775,8 @@ function interpretarFala(texto){
   for(const [k, re] of KEYS){ if(k==='km') continue; if(re.test(t)){ cat = k; break; } }
   const DESTINOS = {mecanico:'mecânico', eletricista:'eletricista', lanternagem:'lanterneiro', pintura:'pintor', pneus:'borracheiro', doc:'despachante', pecas:'loja de peças', estetica:'lava-jato', leilao:'leilão'};
   if(/\b(peca|pecas|comprei)\b/.test(t) && cat!=='combustivel') cat = 'pecas';
+  if(!cat && out.catDefault) cat = out.catDefault;
+  if(!cat && /^Posto/.test(out.fornecedor||'')) cat = 'combustivel';
   if(/gasolina|etanol|alcool|combustivel|abasteci|diesel/.test(t)){
     let dest = null;
     for(const [k, re] of KEYS){ if(['km','combustivel'].includes(k)) continue; if(re.test(t.replace(/combustivel|gasolina|etanol|alcool/g,''))){ dest = k; break; } }
@@ -1784,7 +1862,7 @@ function abrirRapido(tipo){
     <input type="text" inputmode="decimal" id="rpValor" class="valor-big" placeholder="R$ 0">
     <label>Quando?</label>
     ${chipsData('rpData', hojeISO())}
-    ${tipo==='servico'?`<label>Quem fez? (opcional)</label><input type="text" id="rpForn" placeholder="Ex.: Zé Mecânico">`:''}
+    <label>${tipo==='servico'?'Quem fez?':(tipo==='peca'?'Onde comprou?':'Qual posto?')} (opcional)</label><input type="text" id="rpForn" placeholder="${tipo==='servico'?'Ex.: Mousas':(tipo==='peca'?'Ex.: Ferro Velho':'Vazio = Posto de gasolina')}">${chipsPrestadores('rpForn')}
     <button class="btn btn-primary" onclick="salvarRapido()">Salvar</button>
     <button class="btn btn-outline" onclick="fecharModal()">Cancelar</button>`);
   if(tipo==='peca') atualizarLinksPeca();
@@ -1808,7 +1886,8 @@ function salvarRapido(){
     d.descricao = (pc ? pc.charAt(0).toUpperCase()+pc.slice(1) : 'Peça') + (para ? ' (p/ '+para+')' : '');
     if(rap.paraServico) d.paraServico = rap.paraServico;
   }
-  if(rap.tipo==='servico'){ d.categoria = rap.servico||'mecanico'; d.descricao = (SERVICOS.find(x=>x[0]===d.categoria)||['',''])[1].replace(/^\S+\s/,''); d.fornecedor = ($('rpForn').value||'').trim(); }
+  if(rap.tipo==='servico'){ d.categoria = rap.servico||'mecanico'; d.descricao = (SERVICOS.find(x=>x[0]===d.categoria)||['',''])[1].replace(/^\S+\s/,''); }
+  d.fornecedor = canonForn($('rpForn').value);
   db.collection(COL_LANC).add(d);
   carroVozId = d.carroId; localStorage.setItem('garagemCarroVoz', d.carroId);
   fecharModal(); vibra(80);
