@@ -296,7 +296,7 @@
     <div class="grid2">
       <div class="stat tap" onclick="verPainel('empatado')"><div class="l">💰 Dinheiro empatado</div><div class="v num" id="stEmpatado">R$ 0</div><div class="s" id="stEmpatadoS">em carros não vendidos</div></div>
       <div class="stat tap" onclick="verPainel('previsto')"><div class="l">📈 Lucro previsto</div><div class="v num" id="stPrevisto">R$ 0</div><div class="s">nos carros em estoque</div></div>
-      <div class="stat tap" onclick="verPainel('km')"><div class="l">⛽ Deslocamentos</div><div class="v num" id="stKm">R$ 0</div><div class="s" id="stKmS">0 km rodados</div></div>
+      <div class="stat tap" onclick="verPainel('km')"><div class="l">⛽ Gasolina</div><div class="v num" id="stKm">R$ 0</div><div class="s" id="stKmS">idas e abastecimentos</div></div>
       <div class="stat tap" onclick="verPainel('reforma')"><div class="l">🧾 Gasto c/ reforma</div><div class="v num" id="stReforma">R$ 0</div><div class="s">peças + mão de obra</div></div>
       <div class="stat tap" onclick="verPainel('parado')"><div class="l">🏦 Dinheiro parado custa</div><div class="v num" id="stParado">R$ 0</div><div class="s" id="stParadoS">o que renderia aplicado</div></div>
       <div class="stat tap" onclick="verPainel('hora')"><div class="l">⏱️ Seu lucro por hora</div><div class="v num" id="stHora">—</div><div class="s" id="stHoraS">nos carros vendidos</div></div>
@@ -335,13 +335,12 @@
       <div class="hint">Fale ou escreva do seu jeito: "peça alternador 180", "eletricista 300 ontem", "gasolina pro pintor 40".</div>
     </div>
     <div class="big3">
-      <button onclick="abrirRapido('combustivel')"><span class="ic">⛽</span>Combustível</button>
+      <button onclick="abrirLancamento({tipo:'km'})"><span class="ic">⛽</span>Gasolina</button>
       <button onclick="abrirRapido('peca')"><span class="ic">⚙️</span>Peça</button>
       <button onclick="abrirRapido('servico')"><span class="ic">🔧</span>Serviço</button>
     </div>
     <div class="row-mini">
       <button class="btn btn-outline btn-sm" onclick="lerNota()">📸 Foto da nota</button>
-      <button class="btn btn-outline btn-sm" onclick="abrirLancamento({tipo:'km'})">🚗 Ida (km)</button>
       <button class="btn btn-outline btn-sm" onclick="abrirLancamento({})">➕ Outro</button>
     </div>
     <div class="voz-wrap">
@@ -451,7 +450,7 @@ const firebaseConfig = {
   messagingSenderId: "455452879388",
   appId: "1:455452879388:web:7135d93c116b2fe7cfcdd9"
 };
-const VERSAO = '2026-11-30 07:35';   // atualize a cada publicação
+const VERSAO = '2026-11-30 07:48';   // atualize a cada publicação
 const COL_CARROS = 'garagemCarrosRonaldo';
 const COL_LANC   = 'garagemLancamentosRonaldo';
 const COL_FOTOS  = 'garagemFotosRonaldo';
@@ -496,10 +495,10 @@ const CATS = {
   pneus:       {n:'Pneus/Borracharia',       i:'🛞', reparo:true},
   estetica:    {n:'Estética/Lavagem',        i:'✨', reparo:true},
   guincho:     {n:'Guincho/Frete',           i:'🚛', reparo:true},
-  combustivel: {n:'Combustível',    i:'⛽', reparo:false},
+  combustivel: {n:'Gasolina',               i:'⛽', reparo:false},
   venda:       {n:'Anúncio/Venda',           i:'📢', reparo:false},
   outros:      {n:'Outros',                  i:'📦', reparo:true},
-  km:          {n:'Deslocamentos',           i:'🚗', reparo:false}
+  km:          {n:'Gasolina',                i:'⛽', reparo:false}
 };
 const STATUS = {
   avaliando:{n:'Avaliando', cls:'st-avaliando'},
@@ -580,6 +579,14 @@ firebase.auth().onAuthStateChanged(u=>{
   }).catch(()=>{});
 });
 
+/* ================= GASOLINA (um item só) ================= */
+function destinoGas(l){ let d = l.destino || (/^gasolina p\/ ir ao\s*/i.test(l.descricao||'') ? l.descricao.replace(/^gasolina p\/ ir ao\s*/i,'') : ''); return d ? d.charAt(0).toUpperCase()+d.slice(1) : ''; }
+function isGas(l){ return l.tipo==='km' || l.categoria==='combustivel'; }
+function catKey(l){ return isGas(l) ? 'km' : (l.categoria||'outros'); }
+function kmDe(l){ return num(l.km)*(l.idaVolta?2:1); }
+function distanciaLembrada(dest){ const d = CFG.distancias||{}; return dest ? d[chaveForn(dest)] : null; }
+function lembrarDistancia(dest, km){ if(!dest || !(km>0)) return; CFG.distancias = Object.assign({}, CFG.distancias||{}); if(CFG.distancias[chaveForn(dest)]===km) return; CFG.distancias[chaveForn(dest)] = km; salvarCfgRemoto(); }
+
 /* ================= PARTE DO CARRO ================= */
 const AREAS = {eletrica:{n:'Elétrica', i:'⚡'}, mecanica:{n:'Mecânica', i:'🔧'}, pintura:{n:'Lataria e pintura', i:'🎨'}, acessorios:{n:'Acessórios', i:'🎵'}, outros:{n:'Outros', i:'📦'}};
 const AREA_RE = [
@@ -592,7 +599,7 @@ function areaDoTexto(txt){ const t = norm(txt); for(const [k,re] of AREA_RE){ if
 const AREA_DA_CAT = {eletricista:'eletrica', mecanico:'mecanica', pneus:'mecanica', lanternagem:'pintura', pintura:'pintura'};
 const SEM_AREA = ['combustivel','doc','impostos','leilao','venda','guincho','estetica'];
 function areaDe(l){
-  if(l.tipo==='km' || SEM_AREA.includes(l.categoria)) return null;
+  if(isGas(l) || SEM_AREA.includes(l.categoria)) return null;
   if(l.area) return l.area;
   if(l.paraServico && AREA_DA_CAT[l.paraServico]) return AREA_DA_CAT[l.paraServico];
   if(AREA_DA_CAT[l.categoria]) return AREA_DA_CAT[l.categoria];
@@ -651,15 +658,15 @@ function totais(c){
   const gastos = sum(ls.map(l=>l.valor));
   let total = num(c.valorCompra) + gastos;
   if(c.status==='avaliando' && c.avaliacao){ const k = custoAvaliacao(c); total = k.lance*(1+k.cm) + k.F + k.D + k.R*(1+k.r) + gastos; }
-  const desloc = sum(ls.filter(l=>l.tipo==='km').map(l=>l.valor));
-  const kmTot = sum(ls.filter(l=>l.tipo==='km').map(l=>num(l.km)*(l.idaVolta?2:1)));
+  const desloc = sum(ls.filter(isGas).map(l=>l.valor));
+  const kmTot = sum(ls.filter(isGas).map(kmDe));
   const reparo = sum(ls.filter(l=>l.tipo!=='km' && CATS[l.categoria] && CATS[l.categoria].reparo).map(l=>l.valor));
   const venda = previsaoVenda(c);
   const lucro = venda!=null ? venda - total : null;
   const roi = (lucro!=null && total>0) ? lucro/total : null;
   const dias = diasEntre(c.dataCompra, c.status==='vendido'?c.dataVenda:null);
   const porCat = {};
-  ls.forEach(l=>{ const k = l.tipo==='km'?'km':(l.categoria||'outros'); porCat[k]=(porCat[k]||0)+num(l.valor); });
+  ls.forEach(l=>{ const k = catKey(l); porCat[k]=(porCat[k]||0)+num(l.valor); });
   const horas = sum(ls.map(l=>num(l.horas)));
   const parado = c.status==='avaliando' ? 0 : total*(Math.pow(1+SELIC.v/100, (dias||0)/365)-1);
   const lucroReal = lucro!=null ? lucro - parado : null;
@@ -730,9 +737,9 @@ function renderPainel(){
   const todosNoPeriodo = carros.filter(c=>c.status!=='avaliando');
   const tt = todosNoPeriodo.map(c=>totais(c));
   const lsPer = lancs.filter(l=>noPeriodo(l.data) && carros.some(c=>c._id===l.carroId && c.status!=='avaliando'));
-  const kmL = lsPer.filter(l=>l.tipo==='km');
+  const kmL = lsPer.filter(isGas);
   $('stKm').textContent = brlShort(sum(kmL.map(l=>l.valor)));
-  $('stKmS').textContent = `${Math.round(sum(kmL.map(l=>num(l.km)*(l.idaVolta?2:1))))} km rodados`;
+  $('stKmS').textContent = `${kmL.length} lançamento(s)${sum(kmL.map(kmDe))?' • '+Math.round(sum(kmL.map(kmDe)))+' km':''}`;
   $('stReforma').textContent = brlShort(sum(lsPer.filter(l=>l.tipo!=='km' && CATS[l.categoria] && CATS[l.categoria].reparo).map(l=>l.valor)));
 
   const paradoEst = sum(te.map(x=>x.parado));
@@ -772,7 +779,7 @@ function renderPainel(){
 
   // por categoria
   const porCat = {};
-  lsPer.forEach(l=>{ const k=l.tipo==='km'?'km':(l.categoria||'outros'); porCat[k]=(porCat[k]||0)+num(l.valor); });
+  lsPer.forEach(l=>{ const k=catKey(l); porCat[k]=(porCat[k]||0)+num(l.valor); });
   const ents = Object.entries(porCat).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
   const maxC = Math.max(1, ...ents.map(e=>e[1]));
   $('barsArea').innerHTML = htmlPorArea(lsPer, true);
@@ -795,12 +802,11 @@ function canonForn(f){
 function fornecedorDe(l){
   const f = canonForn(l.fornecedor);
   if(f) return f;
-  if(l.tipo!=='km' && l.categoria==='combustivel') return 'Posto de gasolina';
+  if(isGas(l) && (l.tipo!=='km' || l.valorManual)) return 'Posto de gasolina';
   return '';
 }
 function tipoGasto(l){
-  if(l.tipo==='km') return 'Deslocamento';
-  if(l.categoria==='combustivel') return 'Combustível';
+  if(isGas(l)) return 'Gasolina';
   if(l.categoria==='pecas') return 'Peças';
   if(CATS[l.categoria] && CATS[l.categoria].reparo) return 'Serviço';
   return 'Outros';
@@ -812,13 +818,13 @@ function fornecedores(){
     const k = chaveForn(f);
     const o = m[k] = m[k] || {n:f, total:0, qtd:0, carros:{}, cats:{}, tipos:{}, ult:''};
     o.total += num(l.valor); o.qtd++; o.carros[l.carroId]=1;
-    const c = l.tipo==='km'?'km':(l.categoria||'outros'); o.cats[c]=(o.cats[c]||0)+1;
+    const c = catKey(l); o.cats[c]=(o.cats[c]||0)+1;
     const tg = tipoGasto(l); o.tipos[tg]=(o.tipos[tg]||0)+num(l.valor);
     if((l.data||'')>o.ult) o.ult = l.data||'';
   });
   return Object.values(m);
 }
-function semPrestador(){ return lancs.filter(l=>l.tipo!=='km' && !fornecedorDe(l)); }
+function semPrestador(){ return lancs.filter(l=>!isGas(l) && !fornecedorDe(l)); }
 function resumoTipos(t){ return Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${brlShort(v)}`).join(' • '); }
 function renderPrestadores(){
   const fs = fornecedores().sort((a,b)=>b.total-a.total);
@@ -896,9 +902,9 @@ function verPainel(tipo, arg){
     vazio='Precisa de carros vendidos com horas ou idas lançadas.';
   }
   if(tipo==='km'){
-    const ls = lancsPeriodo().filter(l=>l.tipo==='km');
-    titulo='⛽ Deslocamentos — '+per; resumo=`${ls.length} ida(s) • ${Math.round(sum(ls.map(l=>num(l.km)*(l.idaVolta?2:1))))} km • ${brl(sum(ls.map(l=>l.valor)),true)}`;
-    corpo = listaLanc(ls); vazio='Nenhuma ida lançada '+per+'.';
+    const ls = lancsPeriodo().filter(isGas);
+    titulo='⛽ Gasolina — '+per; resumo=`${ls.length} lançamento(s) • ${brl(sum(ls.map(l=>l.valor)),true)}${sum(ls.map(kmDe))?' • '+Math.round(sum(ls.map(kmDe)))+' km':''}`;
+    corpo = listaLanc(ls); vazio='Nenhuma gasolina lançada '+per+'.';
   }
   if(tipo==='reforma'){
     const ls = lancsPeriodo().filter(l=>l.tipo!=='km' && CATS[l.categoria] && CATS[l.categoria].reparo);
@@ -906,7 +912,7 @@ function verPainel(tipo, arg){
     corpo = listaLanc(ls); vazio='Nenhum gasto de reforma '+per+'.';
   }
   if(tipo==='cat'){
-    const ls = lancsPeriodo().filter(l=>(l.tipo==='km'?'km':(l.categoria||'outros'))===arg);
+    const ls = lancsPeriodo().filter(l=>catKey(l)===arg);
     titulo=(CATS[arg]?CATS[arg].i+' '+CATS[arg].n:arg)+' — '+per; resumo=`${ls.length} lançamento(s) • ${brl(sum(ls.map(l=>l.valor)),true)}`;
     corpo = listaLanc(ls);
   }
@@ -1113,9 +1119,9 @@ function renderDetalhe(){
   </div>`;
 }
 function linhaLanc(l){
-  const cat = l.tipo==='km' ? CATS.km : (CATS[l.categoria]||CATS.outros);
-  const titulo = l.tipo==='km' ? `${l.destino||'Deslocamento'} — ${Math.round(num(l.km)*(l.idaVolta?2:1))} km` : (l.descricao || cat.n);
-  const sub = (l.tipo==='km' ? 'Combustível aproximado' : cat.n) + (l.data?' • '+fmtData(l.data):'');
+  const cat = isGas(l) ? CATS.km : (CATS[l.categoria]||CATS.outros);
+  const titulo = isGas(l) ? ('Gasolina' + (destinoGas(l) ? ' — '+destinoGas(l) : '')) : (l.descricao || cat.n);
+  const sub = (isGas(l) ? (kmDe(l) ? `${Math.round(kmDe(l))} km${l.valorManual?'':' (calculado)'}` : 'Valor pago') : cat.n) + (l.data?' • '+fmtData(l.data):'');
   return `<div class="lanc" onclick="abrirLancamento(null,'${l._id}')"><div class="ico">${cat.i}</div><div class="b"><div class="t">${esc(titulo)}</div><div class="s">${esc(sub)}</div></div><div class="v">${brl(l.valor, true)}</div></div>`;
 }
 function mudarStatus(s){
@@ -1226,22 +1232,24 @@ function abrirLancamento(pre, editId){
   let l;
   if(editId){ l = Object.assign({}, lancs.find(x=>x._id===editId)); if(!l._id) return; }
   else l = Object.assign({tipo:'gasto', categoria:'pecas', data:hojeISO(), idaVolta:true, carroId: carroAtualId || carroVozId}, pre||{});
+  if(l.categoria==='combustivel' && l.tipo!=='km'){ l.tipo='km'; l.valorManual = true; if(!l.destino && /^gasolina p\/ ir ao/i.test(l.descricao||'')) l.destino = l.descricao.replace(/^gasolina p\/ ir ao\s*/i,''); }
+  if(l.tipo==='km' && l._id && l.valorManual===undefined) l.valorManual = false;
   if(!l.carroId){ const a = carros.find(c=>c.status==='reparo'||c.status==='venda'); if(a) l.carroId=a._id; }
   lancEdit = l;
   const ativos = carros.filter(c=>c.status!=='vendido' || c._id===l.carroId);
   if(!ativos.length){ toast('Cadastre um carro primeiro'); irPara('carros'); return; }
   abrirModal(`
-    <h2>${editId?'Editar lançamento':(l.tipo==='km'?'Ida ao mecânico / loja':'Novo gasto')}</h2>
+    <h2>${editId?'Editar lançamento':(l.tipo==='km'?'⛽ Gasolina':'Novo gasto')}</h2>
     ${l.falaOriginal?`<div class="hint" style="margin-bottom:6px">🎤 "${esc(l.falaOriginal)}"</div>`:''}
     <label>Carro</label>
     <select id="lcCarro">${ativos.map(c=>`<option value="${c._id}" ${c._id===l.carroId?'selected':''}>${esc(nomeCarro(c))}</option>`).join('')}</select>
     <label>Tipo</label>
     <div class="chip-row">
       <div class="chip ${l.tipo!=='km'?'sel':''}" onclick="lancEdit.tipo='gasto'; trocarTipoLanc()">🧾 Gasto</div>
-      <div class="chip ${l.tipo==='km'?'sel':''}" onclick="lancEdit.tipo='km'; trocarTipoLanc()">⛽ Deslocamento</div>
+      <div class="chip ${l.tipo==='km'?'sel':''}" onclick="lancEdit.tipo='km'; trocarTipoLanc()">⛽ Gasolina</div>
     </div>
     <div id="lcCampos"></div>
-    <label>Quem / onde (opcional)</label>
+    <label id="lcFornLbl">${l.tipo==='km'?'Posto (opcional)':'Quem / onde (opcional)'}</label>
     <input type="text" id="lcForn" value="${esc(l.fornecedor||'')}" placeholder="Ex.: Zé Mecânico, Auto Peças Silva">
     ${(()=>{ const fs = fornecedores().sort((a,b)=>(b.ult||'').localeCompare(a.ult||'')).slice(0,8); return fs.length?`<div class="chip-row" style="margin-top:8px">${fs.map(f=>`<div class="chip" onclick="$('lcForn').value=this.textContent">${esc(f.n)}</div>`).join('')}</div>`:''; })()}
     <label>Suas horas nisso (opcional)</label>
@@ -1258,11 +1266,14 @@ function trocarTipoLanc(){
   lancarCapturaCampos();
   const chips = document.querySelectorAll('#modal .chip-row')[0].children;
   chips[0].classList.toggle('sel', lancEdit.tipo!=='km'); chips[1].classList.toggle('sel', lancEdit.tipo==='km');
+  if($('lcFornLbl')) $('lcFornLbl').textContent = lancEdit.tipo==='km' ? 'Posto (opcional)' : 'Quem / onde (opcional)';
+  if(lancEdit.tipo==='km' && lancEdit.categoria!=='combustivel') lancEdit.valor = lancEdit.valorManual ? lancEdit.valor : 0;
   renderCamposLanc();
 }
 function lancarCapturaCampos(){
   const g = id => $(id) ? $(id).value : undefined;
   if(g('lcValor')!==undefined) lancEdit.valor = num(g('lcValor'));
+  if(g('lcGasValor')!==undefined){ lancEdit.gasValor = num(g('lcGasValor')); }
   if(g('lcDesc')!==undefined) lancEdit.descricao = g('lcDesc');
   if(g('lcKm')!==undefined) lancEdit.km = num(g('lcKm'));
   if(g('lcDestino')!==undefined) lancEdit.destino = g('lcDestino');
@@ -1270,19 +1281,25 @@ function lancarCapturaCampos(){
 function renderCamposLanc(){
   const l = lancEdit;
   if(l.tipo==='km'){
+    const destinos = ['Eletricista','Mecânico','Loja de peças','Ferro Velho','Pintor','Lanterneiro','Despachante'];
+    fornecedores().map(f=>f.n).filter(n=>!/^posto/i.test(n)).forEach(n=>{ if(!destinos.some(d=>chaveForn(d)===chaveForn(n))) destinos.unshift(n); });
+    const gv = l.gasValor!=null ? l.gasValor : (l.valorManual ? l.valor : 0);
     $('lcCampos').innerHTML = `
-      <label>Pra onde foi?</label>
-      <input type="text" id="lcDestino" value="${esc(l.destino||'')}" placeholder="Ex.: Mecânico do Zé, loja de peças">
-      <div class="chip-row" style="margin-top:8px">${['Mecânico','Pintor','Eletricista','Lanterneiro','Loja de peças','Despachante','Leilão'].map(x=>`<div class="chip" onclick="$('lcDestino').value='${x}'">${x}</div>`).join('')}</div>
-      <label>Distância (km)</label>
+      <label>Pra onde foi? (deixe vazio se só abasteceu o carro)</label>
+      <input type="text" id="lcDestino" value="${esc(l.destino||'')}" placeholder="Ex.: Eletricista, Ferro Velho" oninput="sugerirKm()">
+      <div class="chip-row" style="margin-top:8px">${destinos.slice(0,9).map(x=>`<div class="chip" onclick="$('lcDestino').value=this.textContent; sugerirKm()">${esc(x)}</div>`).join('')}</div>
+      <label>Quanto gastou de gasolina? (R$)</label>
+      <input type="text" inputmode="decimal" id="lcGasValor" value="${gv?fmtIn(gv):''}" placeholder="Se souber o valor" style="font-size:22px; font-weight:700; font-family:'Space Grotesk'" oninput="prevKm()">
+      <label>…ou a distância (km) — o app calcula</label>
       <input type="text" inputmode="decimal" id="lcKm" value="${l.km?fmtIn(l.km):''}" oninput="prevKm()">
+      <div class="hint" id="lcKmHint"></div>
       <div class="check-item ${l.idaVolta?'on':''}" id="lcIdaVolta" onclick="lancEdit.idaVolta=!lancEdit.idaVolta; this.classList.toggle('on'); this.querySelector('.bx').textContent=lancEdit.idaVolta?'✓':''; prevKm()"><div class="bx">${l.idaVolta?'✓':''}</div><span>Ida e volta (dobra a distância)</span></div>
-      <div class="card" style="margin-top:8px; background:var(--orange-soft); border:none"><div class="hint" style="margin:0">Combustível aproximado</div><div class="num" style="font-size:22px; font-weight:800" id="lcPrevKm">R$ 0,00</div><div class="hint" id="lcPrevKmS"></div></div>`;
-    prevKm();
+      <div class="card" style="margin-top:8px; background:var(--orange-soft); border:none"><div class="hint" style="margin:0">Vai lançar</div><div class="num" style="font-size:22px; font-weight:800" id="lcPrevKm">R$ 0,00</div><div class="hint" id="lcPrevKmS"></div></div>`;
+    sugerirKm(true); prevKm();
   } else {
     $('lcCampos').innerHTML = `
       <label>Categoria</label>
-      <div class="chip-row" id="lcCats">${Object.entries(CATS).filter(([k])=>k!=='km').map(([k,c])=>`<div class="chip ${l.categoria===k?'sel':''}" data-k="${k}" onclick="lancEdit.categoria='${k}'; document.querySelectorAll('#lcCats .chip').forEach(x=>x.classList.toggle('sel', x.dataset.k==='${k}'))">${c.i} ${c.n}</div>`).join('')}</div>
+      <div class="chip-row" id="lcCats">${Object.entries(CATS).filter(([k])=>k!=='km' && k!=='combustivel').map(([k,c])=>`<div class="chip ${l.categoria===k?'sel':''}" data-k="${k}" onclick="lancEdit.categoria='${k}'; document.querySelectorAll('#lcCats .chip').forEach(x=>x.classList.toggle('sel', x.dataset.k==='${k}'))">${c.i} ${c.n}</div>`).join('')}</div>
       <label>Valor</label>
       <input type="text" inputmode="decimal" id="lcValor" value="${l.valor?fmtIn(l.valor):''}" placeholder="R$" style="font-size:22px; font-weight:700; font-family:'Space Grotesk'">
       <label>Descrição</label>
@@ -1293,12 +1310,20 @@ function renderCamposLanc(){
   }
 }
 function setAreaLanc(k){ lancEdit.area = k; lancEdit.areaManual = true; marcarArea(k); }
+function sugerirKm(inicial){
+  if(!$('lcDestino')) return;
+  const dest = $('lcDestino').value.trim(), lem = distanciaLembrada(dest);
+  $('lcKmHint').textContent = lem ? `📍 Distância decorada pra ${dest}: ${fmtIn(lem)} km` : '';
+  if(lem && !num($('lcKm').value) && !num($('lcGasValor').value)){ $('lcKm').value = fmtIn(lem); }
+  if(!inicial) prevKm();
+}
 function prevKm(){
   if(!$('lcKm')) return;
-  const km = num($('lcKm').value);
+  const km = num($('lcKm').value), gv = num($('lcGasValor').value);
+  if(gv>0){ $('lcPrevKm').textContent = brl(gv, true); $('lcPrevKmS').textContent = 'Valor que você pagou' + (km?` • ${fmtIn(km*(lancEdit.idaVolta?2:1))} km registrados`:''); return; }
   const v = custoKm(km, lancEdit.idaVolta);
   $('lcPrevKm').textContent = brl(v, true);
-  $('lcPrevKmS').textContent = `${fmtIn(km*(lancEdit.idaVolta?2:1))||0} km ÷ ${fmtIn(CFG.consumo)} km/l × ${brl(CFG.precoLitro,true)}/l (mude em Ajustes)`;
+  $('lcPrevKmS').textContent = km ? `${fmtIn(km*(lancEdit.idaVolta?2:1))} km ÷ ${fmtIn(CFG.consumo)} km/l × ${brl(CFG.precoLitro,true)}/l (mude em Ajustes)` : 'Coloque o valor ou os km';
 }
 function salvarLancamento(){
   lancarCapturaCampos();
@@ -1308,11 +1333,15 @@ function salvarLancamento(){
   const horasDigitadas = num($('lcHoras').value);
   d.horas = horasDigitadas; d.horasEstimadas = false;
   if(d.tipo==='km'){
-    if(!(l.km>0)){ toast('Coloque a distância em km'); return; }
-    d.km = l.km; d.idaVolta = !!l.idaVolta; d.destino = (l.destino||'').trim();
-    d.valor = Math.round(custoKm(l.km, l.idaVolta)*100)/100;
-    d.consumo = CFG.consumo; d.precoLitro = CFG.precoLitro; d.categoria='km';
-    if(!horasDigitadas){ d.horas = Math.round((num(l.km)*(l.idaVolta?2:1)/Math.max(CFG.velMedia,1) + CFG.minVisita/60)*100)/100; d.horasEstimadas = true; }
+    const gv = num(l.gasValor);
+    if(!(gv>0) && !(l.km>0)){ toast('Coloque quanto gastou ou os km'); return; }
+    d.km = l.km||0; d.idaVolta = !!l.idaVolta; d.destino = (l.destino||'').trim();
+    d.valorManual = gv>0;
+    d.valor = gv>0 ? gv : Math.round(custoKm(l.km, l.idaVolta)*100)/100;
+    d.consumo = CFG.consumo; d.precoLitro = CFG.precoLitro; d.categoria='km'; d.area = null;
+    d.descricao = d.destino ? 'Gasolina — '+d.destino : 'Gasolina';
+    if(d.km>0) lembrarDistancia(d.destino, d.km);
+    if(!horasDigitadas && (d.km>0 || d.destino)){ d.horas = Math.round(((d.km||0)*(l.idaVolta?2:1)/Math.max(CFG.velMedia,1) + CFG.minVisita/60)*100)/100; d.horasEstimadas = true; }
   } else {
     if(!(l.valor>0) && !(horasDigitadas>0)){ toast('Coloque o valor'); return; }
     if(!(l.valor>0)){ l.valor = 0; if(!l.descricao) l.descricao = 'Meu trabalho no carro'; }
@@ -1425,7 +1454,7 @@ function gerarRelatorio(){
   if(t.venda!=null) linhas.push(`${c.status==='vendido'?'💵 VENDIDO POR':'🎯 VENDA PREVISTA'}: ${brl(t.venda,true)}`);
   if(t.lucro!=null) linhas.push(`📈 LUCRO: ${brl(t.lucro,true)} (${pct(t.roi)})`);
   if(t.dias!=null) linhas.push(`⏱️ ${t.dias} dias`);
-  if(t.ls.length){ linhas.push(''); linhas.push('DETALHE:'); t.ls.slice().reverse().forEach(l=>linhas.push(`${fmtData(l.data)} • ${l.tipo==='km'?(l.destino||'Deslocamento')+' ('+Math.round(num(l.km)*(l.idaVolta?2:1))+' km)':(l.descricao||CATS[l.categoria].n)} • ${brl(l.valor,true)}`)); }
+  if(t.ls.length){ linhas.push(''); linhas.push('DETALHE:'); t.ls.slice().reverse().forEach(l=>linhas.push(`${fmtData(l.data)} • ${isGas(l)?'Gasolina'+(destinoGas(l)?' — '+destinoGas(l):'')+(kmDe(l)?' ('+Math.round(kmDe(l))+' km)':''):(l.descricao||CATS[l.categoria].n)} • ${brl(l.valor,true)}`)); }
   const txt = linhas.join('\n');
   abrirModal(`<h2>📤 Relatório do carro</h2><div class="copybox">${esc(txt)}</div>
     <button class="btn btn-primary" onclick="copiar(${esc(JSON.stringify(txt))})">📋 Copiar</button>
@@ -1842,10 +1871,21 @@ function interpretarFala(texto){
   }
   if(/\bontem\b/.test(t)) out.data = ontemISO();
   else if(/anteontem/.test(t)){ const d=new Date(); d.setDate(d.getDate()-2); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); out.data = d.toISOString().slice(0,10); }
-  if(mk && !/reais|real|r\$|paguei|gastei|custou/.test(t)){
+  const DEST_NOME = {pecas:'Loja de peças', mecanico:'Mecânico', eletricista:'Eletricista', lanternagem:'Lanterneiro', pintura:'Pintor', doc:'Despachante', leilao:'Leilão', pneus:'Borracheiro', estetica:'Lava-jato'};
+  const ehIda = /\b(fui|ida|desloquei|deslocamento|levei|passei)\b/.test(t);
+  const temServicoPago = /\b(paguei|custou|cobrou|mao de obra)\b/.test(t) && !/gasolina|etanol|alcool|combustivel|abasteci|diesel/.test(t);
+  if(cat==='combustivel' || mk || (ehIda && !temServicoPago)){
     out.tipo='km';
-    const dest = cat && CATS[cat] ? ({pecas:'Loja de peças', mecanico:'Mecânico', eletricista:'Eletricista', lanternagem:'Lanterneiro', pintura:'Pintor', doc:'Despachante', leilao:'Leilão', pneus:'Borracheiro', estetica:'Lava-jato'}[cat]||CATS[cat].n) : '';
+    let dest = '';
+    if(out.fornecedor && !/^posto/i.test(out.fornecedor)) dest = out.fornecedor;
+    else if(out.destinoGas) dest = out.destinoGas.charAt(0).toUpperCase()+out.destinoGas.slice(1);
+    else { for(const [k, re] of KEYS){ if(['km','combustivel'].includes(k)) continue; if(re.test(t)){ dest = DEST_NOME[k]||''; break; } } }
+    if(dest && /^loja de pe/i.test(dest) && out.fornecedor && !/^posto/i.test(out.fornecedor)) dest = out.fornecedor;
     out.destino = dest;
+    if(out.fornecedor && !/^posto/i.test(out.fornecedor)) out.fornecedor = '';
+    if(valor>0){ out.gasValor = valor; out.valorManual = true; }
+    if(!mk && !(valor>0)){ const lem = distanciaLembrada(dest); if(lem) out.km = lem; }
+    out.categoria = 'km';
   } else if(!valor && out.horas){
     out.tipo='gasto'; out.valor = 0; out.categoria = cat || 'outros'; out.descricao = 'Meu trabalho no carro';
   } else {
@@ -1886,6 +1926,7 @@ function lancarTexto(id){
   const p = interpretarFala(t);
   abrirLancamento(p);
   if(p.tipo!=='km' && !p.valor) setTimeout(()=>{ const v=$('lcValor'); if(v){ v.focus(); toast('Faltou o valor — digite aqui'); } }, 250);
+  if(p.tipo==='km' && !p.gasValor && !p.km) setTimeout(()=>{ const v=$('lcGasValor'); if(v){ v.focus(); toast('Coloque quanto gastou ou os km'); } }, 250);
 }
 function ouvirPara(id){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2362,7 +2403,7 @@ function exportarBackup(){
 function exportarCSV(){
   const linhas = [['Carro','Placa','Data','Tipo','Categoria','Parte do carro','Prestador','Descrição','Km','Valor'].join(';')];
   lancs.forEach(l=>{ const c=carros.find(x=>x._id===l.carroId);
-    linhas.push([nomeCarro(c), c&&c.placa||'', fmtData(l.data), l.tipo==='km'?'Deslocamento':'Gasto', l.tipo==='km'?'Deslocamentos':(CATS[l.categoria]||CATS.outros).n, areaDe(l)?AREAS[areaDe(l)].n:'', fornecedorDe(l), (l.tipo==='km'?(l.destino||''):(l.descricao||'')).replace(/;/g,','), l.tipo==='km'?num(l.km)*(l.idaVolta?2:1):'', String(num(l.valor).toFixed(2)).replace('.',',')].join(';')); });
+    linhas.push([nomeCarro(c), c&&c.placa||'', fmtData(l.data), isGas(l)?'Gasolina':'Gasto', isGas(l)?'Gasolina':(CATS[l.categoria]||CATS.outros).n, areaDe(l)?AREAS[areaDe(l)].n:'', fornecedorDe(l), (isGas(l)?(l.destino||''):(l.descricao||'')).replace(/;/g,','), kmDe(l)||'', String(num(l.valor).toFixed(2)).replace('.',',')].join(';')); });
   carros.forEach(c=>{ if(num(c.valorCompra)) linhas.push([nomeCarro(c), c.placa||'', fmtData(c.dataCompra), 'Compra', 'Compra do carro', '', '', '', '', String(num(c.valorCompra).toFixed(2)).replace('.',',')].join(';')); });
   baixarArquivo('garagem-gastos.csv', '\ufeff'+linhas.join('\n'), 'text/csv');
 }
