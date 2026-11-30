@@ -225,6 +225,14 @@
   .celebra .e{font-size:60px;}
   .celebra .v{font-family:'Space Grotesk'; font-weight:800; font-size:40px; margin-top:6px;}
   .loading{font-size:12.5px; color:var(--ink-soft); padding:6px 2px;}
+  .quick{margin-bottom:14px; border:2px solid var(--orange); box-shadow:0 4px 14px rgba(255,122,26,.15);}
+  .quick-t{font-family:'Space Grotesk'; font-weight:700; font-size:15px; margin-bottom:8px;}
+  .quick-row{display:flex; gap:8px;}
+  .quick-row input{flex:1; min-width:0;}
+  .quick-mic,.quick-ok{border:none; border-radius:12px; width:50px; flex:0 0 auto; font-size:20px; font-family:'Space Grotesk'; font-weight:800;}
+  .quick-mic{background:var(--car); color:#fff;}
+  .quick-mic.listening{background:var(--orange); animation:pulse 1.3s infinite;}
+  .quick-ok{background:var(--orange); color:#fff; font-size:15px;}
   .big3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:14px;}
   .big3 button{border:none; border-radius:20px; padding:18px 4px 14px; background:#fff; border:1.5px solid var(--line); font-family:'Space Grotesk'; font-weight:700; font-size:14.5px; color:var(--ink); display:flex; flex-direction:column; align-items:center; gap:6px; box-shadow:0 3px 10px rgba(0,0,0,.05);}
   .big3 button .ic{font-size:34px;}
@@ -254,6 +262,15 @@
 <main>
   <!-- PAINEL -->
   <section class="screen active" id="screen-painel">
+    <div class="card quick">
+      <div class="quick-t">➕ Lançar gasto</div>
+      <div class="quick-row">
+        <input type="text" id="qtPainel" placeholder="Ex.: gasolina eletricista 50" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault(); lancarTexto('qtPainel')}">
+        <button class="quick-mic" id="qtPainelMic" onclick="ouvirPara('qtPainel')">🎤</button>
+        <button class="quick-ok" onclick="lancarTexto('qtPainel')">OK</button>
+      </div>
+      <div class="hint">Fale ou escreva do seu jeito: "peça alternador 180", "eletricista 300 ontem", "gasolina pro pintor 40".</div>
+    </div>
     <div class="hero">
       <div class="lbl">Lucro realizado</div>
       <div class="big" id="heroLucro">R$ 0</div>
@@ -298,6 +315,15 @@
   <section class="screen" id="screen-voz">
     <label style="margin-top:0">Qual carro?</label>
     <div class="chip-row" id="vozCarros"></div>
+    <div class="card quick" style="margin-top:12px">
+      <div class="quick-t">➕ Lançar gasto</div>
+      <div class="quick-row">
+        <input type="text" id="qtVoz" placeholder="Ex.: gasolina eletricista 50" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault(); lancarTexto('qtVoz')}">
+        <button class="quick-mic" id="qtVozMic" onclick="ouvirPara('qtVoz')">🎤</button>
+        <button class="quick-ok" onclick="lancarTexto('qtVoz')">OK</button>
+      </div>
+      <div class="hint">Fale ou escreva do seu jeito: "peça alternador 180", "eletricista 300 ontem", "gasolina pro pintor 40".</div>
+    </div>
     <div class="big3">
       <button onclick="abrirRapido('combustivel')"><span class="ic">⛽</span>Combustível</button>
       <button onclick="abrirRapido('peca')"><span class="ic">⚙️</span>Peça</button>
@@ -459,7 +485,7 @@ const CATS = {
   pneus:       {n:'Pneus/Borracharia',       i:'🛞', reparo:true},
   estetica:    {n:'Estética/Lavagem',        i:'✨', reparo:true},
   guincho:     {n:'Guincho/Frete',           i:'🚛', reparo:true},
-  combustivel: {n:'Combustível no carro',    i:'⛽', reparo:false},
+  combustivel: {n:'Combustível',    i:'⛽', reparo:false},
   venda:       {n:'Anúncio/Venda',           i:'📢', reparo:false},
   outros:      {n:'Outros',                  i:'📦', reparo:true},
   km:          {n:'Deslocamentos',           i:'🚗', reparo:false}
@@ -1593,6 +1619,16 @@ function interpretarFala(texto){
   // categoria
   let cat = null;
   for(const [k, re] of KEYS){ if(k==='km') continue; if(re.test(t)){ cat = k; break; } }
+  const DESTINOS = {mecanico:'mecânico', eletricista:'eletricista', lanternagem:'lanterneiro', pintura:'pintor', pneus:'borracheiro', doc:'despachante', pecas:'loja de peças', estetica:'lava-jato', leilao:'leilão'};
+  if(/\b(peca|pecas|comprei)\b/.test(t) && cat!=='combustivel') cat = 'pecas';
+  if(/gasolina|etanol|alcool|combustivel|abasteci|diesel/.test(t)){
+    let dest = null;
+    for(const [k, re] of KEYS){ if(['km','combustivel'].includes(k)) continue; if(re.test(t.replace(/combustivel|gasolina|etanol|alcool/g,''))){ dest = k; break; } }
+    cat = 'combustivel';
+    if(dest && DESTINOS[dest]) out.destinoGas = DESTINOS[dest];
+  }
+  if(/\bontem\b/.test(t)) out.data = ontemISO();
+  else if(/anteontem/.test(t)){ const d=new Date(); d.setDate(d.getDate()-2); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); out.data = d.toISOString().slice(0,10); }
   if(mk && !/reais|real|r\$|paguei|gastei|custou/.test(t)){
     out.tipo='km';
     const dest = cat && CATS[cat] ? ({pecas:'Loja de peças', mecanico:'Mecânico', eletricista:'Eletricista', lanternagem:'Lanterneiro', pintura:'Pintor', doc:'Despachante', leilao:'Leilão', pneus:'Borracheiro', estetica:'Lava-jato'}[cat]||CATS[cat].n) : '';
@@ -1601,9 +1637,10 @@ function interpretarFala(texto){
     out.tipo='gasto'; out.valor = 0; out.categoria = cat || 'outros'; out.descricao = 'Meu trabalho no carro';
   } else {
     out.tipo='gasto'; out.valor = valor; out.categoria = cat || 'outros';
-    let desc = texto.replace(/^\s*(eu\s+)?(gastei|paguei|comprei|foi|deu)\s+/i,'').trim();
+    let desc = texto.replace(/^\s*(eu\s+)?(gastei|paguei|comprei|foi|deu)\s+/i,'').replace(/\b(ontem|anteontem|hoje)\b/gi,'').replace(/r\$\s*[\d.,]+|\b[\d.,]+\s*(reais|real)\b|\b\d[\d.,]*\b/gi,'').replace(/\s+/g,' ').trim();
+    if(out.categoria==='combustivel') desc = out.destinoGas ? 'Gasolina p/ ir ao '+out.destinoGas : 'Abastecimento';
     desc = desc.charAt(0).toUpperCase()+desc.slice(1);
-    out.descricao = desc.length>80 ? desc.slice(0,80) : desc;
+    out.descricao = (desc.length>80 ? desc.slice(0,80) : desc) || (CATS[out.categoria]||CATS.outros).n;
   }
   return out;
 }
@@ -1622,6 +1659,30 @@ function chipsData(id, valor){
 function setData(id, v, el){
   document.querySelectorAll('#'+id+'Chips .chip').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
   const inp=$(id); if(v){ inp.value=v; inp.style.display='none'; } else { inp.style.display='block'; try{ inp.showPicker && inp.showPicker(); }catch(e){} }
+}
+
+/* ================= LANÇAR POR TEXTO OU VOZ (caixa do topo) ================= */
+function lancarTexto(id){
+  const el = $(id); const t = (el.value||'').trim();
+  if(!t){ el.focus(); toast('Escreva ou fale o gasto'); return; }
+  if(!carros.some(c=>c.status!=='vendido')){ toast('Cadastre um carro primeiro'); irPara('carros'); return; }
+  el.value = ''; el.blur();
+  const p = interpretarFala(t);
+  abrirLancamento(p);
+  if(p.tipo!=='km' && !p.valor) setTimeout(()=>{ const v=$('lcValor'); if(v){ v.focus(); toast('Faltou o valor — digite aqui'); } }, 250);
+}
+function ouvirPara(id){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ toast('Voz não disponível — escreva no campo'); $(id).focus(); return; }
+  const btn = $(id+'Mic'), el = $(id);
+  if(btn.classList.contains('listening')){ try{ btn._rec.stop(); }catch(e){} return; }
+  const rec = new SR(); rec.lang='pt-BR'; rec.interimResults=true; rec.continuous=false; btn._rec = rec;
+  let final='';
+  btn.classList.add('listening'); el.placeholder='Ouvindo…'; vibra(40);
+  rec.onresult = ev=>{ let txt=''; for(let i=0;i<ev.results.length;i++){ txt += ev.results[i][0].transcript; if(ev.results[i].isFinal) final = txt; } el.value = txt; };
+  rec.onerror = e=>{ if(e.error==='not-allowed') toast('Microfone bloqueado nos Ajustes do iPhone'); };
+  rec.onend = ()=>{ btn.classList.remove('listening'); el.placeholder='Ex.: gasolina eletricista 50'; if((final||el.value).trim()) lancarTexto(id); };
+  try{ rec.start(); }catch(e){ btn.classList.remove('listening'); }
 }
 
 /* ================= LANÇAMENTO RÁPIDO (3 BOTÕES) ================= */
