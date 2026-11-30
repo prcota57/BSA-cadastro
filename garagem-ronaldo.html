@@ -47,6 +47,15 @@
   /* hero */
   .hero{background:radial-gradient(120% 140% at 100% 0%, #3A2A1E 0%, var(--car) 55%); color:#fff; border-radius:22px; padding:18px; position:relative; overflow:hidden;}
   .hero:after{content:''; position:absolute; right:-40px; top:-40px; width:160px; height:160px; border-radius:50%; background:radial-gradient(circle, rgba(255,122,26,.35), transparent 70%);}
+  .hero.hero-mini{padding:12px 14px; border-radius:18px; margin-bottom:2px;}
+  .hero.hero-mini:after{width:90px; height:90px; right:-25px; top:-25px;}
+  .hero.hero-mini .hm-row{display:flex; justify-content:space-between; align-items:center; gap:10px; position:relative; z-index:1;}
+  .hero.hero-mini .lbl{font-size:10.5px;}
+  .hero.hero-mini .big{font-size:22px; margin-top:1px; letter-spacing:-.4px;}
+  .hero.hero-mini .mini{margin-top:0; gap:12px; font-size:10.5px; text-align:center;}
+  .hero.hero-mini .mini b{font-size:13px;}
+  .hero.hero-mini .periodo{margin-top:8px;}
+  .hero.hero-mini .periodo button{font-size:11px; padding:5px 10px;}
   .hero .lbl{font-size:12px; opacity:.7; font-weight:600; letter-spacing:.3px; text-transform:uppercase;}
   .hero .big{font-family:'Space Grotesk'; font-weight:800; font-size:38px; margin-top:4px; letter-spacing:-1px;}
   .hero .big.neg{color:#FF8A8A;}
@@ -279,13 +288,16 @@
       </div>
       <div class="hint">Fale ou escreva do seu jeito: "peça alternador 180", "eletricista 300 ontem", "gasolina pro pintor 40".</div>
     </div>
-    <div class="hero tap" onclick="if(!event.target.closest('.periodo')) verPainel('vendidos')">
-      <div class="lbl">Lucro realizado</div>
-      <div class="big" id="heroLucro">R$ 0</div>
-      <div class="mini">
-        <div><b id="heroVendidos">0</b>carros vendidos</div>
-        <div><b id="heroRoi">—</b>retorno médio</div>
-        <div><b id="heroDias">—</b>dias p/ vender</div>
+    <div class="sec-title">🚗 Na garagem <small>compra + gastos</small></div>
+    <div id="naGaragem"></div>
+    <div class="hero hero-mini tap" onclick="if(!event.target.closest('.periodo')) verPainel('vendidos')">
+      <div class="hm-row">
+        <div><div class="lbl">💵 Lucro realizado</div><div class="big" id="heroLucro">R$ 0</div></div>
+        <div class="mini">
+          <div><b id="heroVendidos">0</b>vendidos</div>
+          <div><b id="heroRoi">—</b>retorno</div>
+          <div><b id="heroDias">—</b>dias</div>
+        </div>
       </div>
       <div class="periodo">
         <button data-p="mes" onclick="setPeriodo('mes')">Este mês</button>
@@ -293,8 +305,6 @@
         <button data-p="tudo" onclick="setPeriodo('tudo')">Tudo</button>
       </div>
     </div>
-    <div class="sec-title">🚗 Na garagem <small>compra + gastos</small></div>
-    <div id="naGaragem"></div>
     <div class="grid2">
       <div class="stat tap" onclick="verPainel('empatado')"><div class="l">💰 Dinheiro empatado</div><div class="v num" id="stEmpatado">R$ 0</div><div class="s" id="stEmpatadoS">em carros não vendidos</div></div>
       <div class="stat tap" onclick="verPainel('previsto')"><div class="l">📈 Lucro previsto</div><div class="v num" id="stPrevisto">R$ 0</div><div class="s">nos carros em estoque</div></div>
@@ -452,7 +462,7 @@ const firebaseConfig = {
   messagingSenderId: "455452879388",
   appId: "1:455452879388:web:7135d93c116b2fe7cfcdd9"
 };
-const VERSAO = '2026-11-30 07:55';   // atualize a cada publicação
+const VERSAO = '2026-11-30 08:02';   // atualize a cada publicação
 const COL_CARROS = 'garagemCarrosRonaldo';
 const COL_LANC   = 'garagemLancamentosRonaldo';
 const COL_FOTOS  = 'garagemFotosRonaldo';
