@@ -34,6 +34,9 @@
   header.top h1{font-size:19px; font-weight:800; letter-spacing:-0.3px;}
   header.top h1 span{color:var(--orange);}
   header.top .sub{font-size:12px; opacity:0.75; margin-top:2px;}
+  .upd-btn{background:var(--car-2); border:none; color:#fff; height:40px; border-radius:12px; padding:0 10px; display:flex; align-items:center; gap:6px; font-family:'Space Grotesk'; font-weight:600;}
+  .upd-btn span{font-size:16px;} .upd-btn small{font-size:10.5px; opacity:.85; line-height:1.15; text-align:left;}
+  .upd-btn.nova{background:var(--orange); animation:pulse 1.5s infinite;}
   .hbtn{background:var(--car-2); border:none; color:#fff; font-size:18px; width:40px; height:40px; border-radius:12px;}
 
   main{padding:16px 14px 10px;}
@@ -255,7 +258,10 @@
       <h1>Garagem <span>Ronaldo</span></h1>
       <div class="sub" id="headerSub">Compra • Reforma • Venda</div>
     </div>
-    <button class="hbtn" onclick="abrirAjustes()" aria-label="Ajustes">⚙️</button>
+    <div style="display:flex; gap:8px; align-items:center">
+      <button class="upd-btn" id="btnAtualizar" onclick="atualizarApp()"><span>🔄</span><small id="verTxt"></small></button>
+      <button class="hbtn" onclick="abrirAjustes()" aria-label="Ajustes">⚙️</button>
+    </div>
   </div>
 </header>
 
@@ -441,6 +447,7 @@ const firebaseConfig = {
   messagingSenderId: "455452879388",
   appId: "1:455452879388:web:7135d93c116b2fe7cfcdd9"
 };
+const VERSAO = '2026-11-30 06:53';   // atualize a cada publicação
 const COL_CARROS = 'garagemCarrosRonaldo';
 const COL_LANC   = 'garagemLancamentosRonaldo';
 const COL_FOTOS  = 'garagemFotosRonaldo';
@@ -2149,6 +2156,40 @@ function exportarCSV(){
   carros.forEach(c=>{ if(num(c.valorCompra)) linhas.push([nomeCarro(c), c.placa||'', fmtData(c.dataCompra), 'Compra', 'Compra do carro', '', '', String(num(c.valorCompra).toFixed(2)).replace('.',',')].join(';')); });
   baixarArquivo('garagem-gastos.csv', '\ufeff'+linhas.join('\n'), 'text/csv');
 }
+
+/* ================= ATUALIZAR APP ================= */
+function fmtVersao(v){ const [d,h] = v.split(' '); const [y,m,dd] = d.split('-'); return dd+'/'+m+' '+h; }
+function mostrarVersao(nova){
+  const b = $('btnAtualizar');
+  if(nova){ b.classList.add('nova'); $('verTxt').innerHTML = 'Nova versão<br>toque aqui'; }
+  else { b.classList.remove('nova'); $('verTxt').innerHTML = 'Versão<br>'+fmtVersao(VERSAO); }
+}
+async function versaoOnline(){
+  const r = await fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'});
+  const html = await r.text();
+  const m = html.match(/const VERSAO = '([^']+)'/);
+  return m ? m[1] : null;
+}
+async function checarAtualizacao(){
+  try{ const v = await versaoOnline(); mostrarVersao(v && v !== VERSAO); }catch(e){}
+}
+async function atualizarApp(){
+  const b = $('btnAtualizar'); $('verTxt').innerHTML = 'Atualizando…';
+  try{
+    if('caches' in window){ const ks = await caches.keys(); await Promise.all(ks.filter(k=>/garagem/i.test(k)).map(k=>caches.delete(k))); }
+    await fetch(location.pathname + '?v=' + Date.now(), {cache:'reload'});
+  }catch(e){}
+  const q = new URLSearchParams(location.search); q.set('upd', Date.now());
+  location.replace(location.pathname + '?' + q.toString());
+}
+// limpa o ?upd= da barra depois de recarregar e confere se há versão nova
+(function(){
+  const q = new URLSearchParams(location.search);
+  if(q.has('upd')){ q.delete('upd'); history.replaceState(null, '', location.pathname + (q.toString()?'?'+q.toString():'')); setTimeout(()=>toast('✅ App atualizado — versão '+fmtVersao(VERSAO)), 600); }
+  mostrarVersao(false);
+  setTimeout(checarAtualizacao, 2500);
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checarAtualizacao(); });
+})();
 
 renderTudo();
 </script>
