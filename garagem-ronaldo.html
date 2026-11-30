@@ -58,6 +58,8 @@
 
   .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;}
   .stat{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:13px;}
+  .tap{cursor:pointer;} .tap:active{opacity:.7; transform:scale(.98);}
+  .stat.tap .l:after{content:' ›'; color:var(--orange-dark); font-weight:800;}
   .stat .l{font-size:11.5px; color:var(--ink-soft); font-weight:600;}
   .stat .v{font-family:'Space Grotesk'; font-weight:700; font-size:20px; margin-top:4px;}
   .stat .s{font-size:11px; color:var(--ink-soft); margin-top:2px;}
@@ -277,7 +279,7 @@
       </div>
       <div class="hint">Fale ou escreva do seu jeito: "peça alternador 180", "eletricista 300 ontem", "gasolina pro pintor 40".</div>
     </div>
-    <div class="hero">
+    <div class="hero tap" onclick="if(!event.target.closest('.periodo')) verPainel('vendidos')">
       <div class="lbl">Lucro realizado</div>
       <div class="big" id="heroLucro">R$ 0</div>
       <div class="mini">
@@ -292,12 +294,12 @@
       </div>
     </div>
     <div class="grid2">
-      <div class="stat"><div class="l">💰 Dinheiro empatado</div><div class="v num" id="stEmpatado">R$ 0</div><div class="s" id="stEmpatadoS">em carros não vendidos</div></div>
-      <div class="stat"><div class="l">📈 Lucro previsto</div><div class="v num" id="stPrevisto">R$ 0</div><div class="s">nos carros em estoque</div></div>
-      <div class="stat"><div class="l">⛽ Deslocamentos</div><div class="v num" id="stKm">R$ 0</div><div class="s" id="stKmS">0 km rodados</div></div>
-      <div class="stat"><div class="l">🧾 Gasto c/ reforma</div><div class="v num" id="stReforma">R$ 0</div><div class="s">peças + mão de obra</div></div>
-      <div class="stat"><div class="l">🏦 Dinheiro parado custa</div><div class="v num" id="stParado">R$ 0</div><div class="s" id="stParadoS">o que renderia aplicado</div></div>
-      <div class="stat"><div class="l">⏱️ Seu lucro por hora</div><div class="v num" id="stHora">—</div><div class="s" id="stHoraS">nos carros vendidos</div></div>
+      <div class="stat tap" onclick="verPainel('empatado')"><div class="l">💰 Dinheiro empatado</div><div class="v num" id="stEmpatado">R$ 0</div><div class="s" id="stEmpatadoS">em carros não vendidos</div></div>
+      <div class="stat tap" onclick="verPainel('previsto')"><div class="l">📈 Lucro previsto</div><div class="v num" id="stPrevisto">R$ 0</div><div class="s">nos carros em estoque</div></div>
+      <div class="stat tap" onclick="verPainel('km')"><div class="l">⛽ Deslocamentos</div><div class="v num" id="stKm">R$ 0</div><div class="s" id="stKmS">0 km rodados</div></div>
+      <div class="stat tap" onclick="verPainel('reforma')"><div class="l">🧾 Gasto c/ reforma</div><div class="v num" id="stReforma">R$ 0</div><div class="s">peças + mão de obra</div></div>
+      <div class="stat tap" onclick="verPainel('parado')"><div class="l">🏦 Dinheiro parado custa</div><div class="v num" id="stParado">R$ 0</div><div class="s" id="stParadoS">o que renderia aplicado</div></div>
+      <div class="stat tap" onclick="verPainel('hora')"><div class="l">⏱️ Seu lucro por hora</div><div class="v num" id="stHora">—</div><div class="s" id="stHoraS">nos carros vendidos</div></div>
     </div>
     <div id="alertas"></div>
     <div class="sec-title">Lucro por mês <small>últimos 6 meses</small></div>
@@ -447,7 +449,7 @@ const firebaseConfig = {
   messagingSenderId: "455452879388",
   appId: "1:455452879388:web:7135d93c116b2fe7cfcdd9"
 };
-const VERSAO = '2026-11-30 06:53';   // atualize a cada publicação
+const VERSAO = '2026-11-30 07:05';   // atualize a cada publicação
 const COL_CARROS = 'garagemCarrosRonaldo';
 const COL_LANC   = 'garagemLancamentosRonaldo';
 const COL_FOTOS  = 'garagemFotosRonaldo';
@@ -727,14 +729,14 @@ function renderPainel(){
   const nomesM = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   const valsM = meses.map(m=>sum(carros.filter(c=>c.status==='vendido' && (c.dataVenda||'').slice(0,7)===m).map(c=>totais(c).lucro)));
   const maxM = Math.max(1, ...valsM.map(Math.abs));
-  $('colsMes').innerHTML = meses.map((m,i)=>`<div class="c"><div class="v ${valsM[i]<0?'neg':''}">${valsM[i]?brlShort(valsM[i]).replace('R$ ',''):''}</div><div class="b ${valsM[i]<0?'neg':''}" style="height:${Math.abs(valsM[i])/maxM*90}%"></div><div class="m">${nomesM[+m.slice(5)-1]}</div></div>`).join('');
+  $('colsMes').innerHTML = meses.map((m,i)=>`<div class="c tap" onclick="verPainel('mes','${m}')"><div class="v ${valsM[i]<0?'neg':''}">${valsM[i]?brlShort(valsM[i]).replace('R$ ',''):''}</div><div class="b ${valsM[i]<0?'neg':''}" style="height:${Math.abs(valsM[i])/maxM*90}%"></div><div class="m">${nomesM[+m.slice(5)-1]}</div></div>`).join('');
 
   // por categoria
   const porCat = {};
   lsPer.forEach(l=>{ const k=l.tipo==='km'?'km':(l.categoria||'outros'); porCat[k]=(porCat[k]||0)+num(l.valor); });
   const ents = Object.entries(porCat).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
   const maxC = Math.max(1, ...ents.map(e=>e[1]));
-  $('barsCat').innerHTML = ents.length ? ents.map(([k,v])=>`<div class="bar-row"><div class="t"><span>${CATS[k]?CATS[k].i+' '+CATS[k].n:k}</span><span>${brl(v)}</span></div><div class="bar"><div style="width:${v/maxC*100}%"></div></div></div>`).join('') : '<div class="loading">Nenhum gasto lançado nesse período ainda.</div>';
+  $('barsCat').innerHTML = ents.length ? ents.map(([k,v])=>`<div class="bar-row tap" onclick="verPainel('cat','${k}')"><div class="t"><span>${CATS[k]?CATS[k].i+' '+CATS[k].n:k}</span><span>${brl(v)} ›</span></div><div class="bar"><div style="width:${v/maxC*100}%"></div></div></div>`).join('') : '<div class="loading">Nenhum gasto lançado nesse período ainda.</div>';
 
   // ranking
   const vend = carros.filter(c=>c.status==='vendido').map(c=>Object.assign({c}, totais(c))).sort((a,b)=>b.lucro-a.lucro);
@@ -761,8 +763,77 @@ function renderPrestadores(){
   $('prestadores').innerHTML = '<div class="card">'+fs.slice(0,8).map(f=>{
     const cat = Object.entries(f.cats).sort((a,b)=>b[1]-a[1])[0][0];
     const nc = Object.keys(f.carros).length;
-    return `<div class="lanc"><div class="ico">${(CATS[cat]||CATS.outros).i}</div><div class="b"><div class="t">${esc(f.n)}</div><div class="s">${f.qtd} lançamento${f.qtd>1?'s':''} • ${nc} carro${nc>1?'s':''} • último ${fmtData(f.ult)}</div></div><div class="v">${brl(f.total)}</div></div>`;
+    return `<div class="lanc tap" onclick="verPainel('forn', ${esc(JSON.stringify(f.n))})"><div class="ico">${(CATS[cat]||CATS.outros).i}</div><div class="b"><div class="t">${esc(f.n)}</div><div class="s">${f.qtd} lançamento${f.qtd>1?'s':''} • ${nc} carro${nc>1?'s':''} • último ${fmtData(f.ult)}</div></div><div class="v">${brl(f.total)}</div></div>`;
   }).join('')+'</div>';
+}
+
+/* ================= DETALHE DOS ITENS DO PAINEL ================= */
+const NOME_PERIODO = {mes:'este mês', ano:'este ano', tudo:'desde o início'};
+function linhaCarroMini(c, valor, sub, cls){
+  return `<div class="lanc tap" onclick="fecharModal(); abrirDetalhe('${c._id}')"><div class="ico" style="background:#EEE; overflow:hidden">${c.capa?`<img src="${c.capa}" style="width:100%;height:100%;object-fit:cover">`:'🚗'}</div><div class="b"><div class="t">${esc(nomeCarro(c))}</div><div class="s">${sub||''}</div></div><div class="v ${cls||''}">${valor}</div></div>`;
+}
+function lancsPeriodo(){ return lancs.filter(l=>noPeriodo(l.data) && carros.some(c=>c._id===l.carroId && c.status!=='avaliando')); }
+function verPainel(tipo, arg){
+  const est = carros.filter(c=>c.status==='reparo'||c.status==='venda').map(c=>Object.assign({c}, totais(c)));
+  const vend = carros.filter(c=>c.status==='vendido' && noPeriodo(c.dataVenda)).map(c=>Object.assign({c}, totais(c)));
+  const per = NOME_PERIODO[periodo];
+  let titulo='', resumo='', corpo='', vazio='Nada aqui ainda.';
+  const nomeC = id => esc(nomeCarro(carros.find(c=>c._id===id)));
+  const listaLanc = ls => ls.map(l=>linhaLanc(l).replace('<div class="s">', `<div class="s">${nomeC(l.carroId)} • `)).join('');
+  if(tipo==='vendidos'){
+    titulo='💵 Lucro realizado — '+per; resumo=`${vend.length} carro(s) vendido(s) • total ${brl(sum(vend.map(x=>x.lucro)))}`;
+    corpo = vend.sort((a,b)=>b.lucro-a.lucro).map(x=>linhaCarroMini(x.c, brl(x.lucro), `Vendido ${fmtData(x.c.dataVenda)} por ${brl(x.venda)} • investiu ${brl(x.total)} • ${pct(x.roi)}`, x.lucro>=0?'pos':'neg')).join('');
+    vazio='Nenhum carro vendido '+per+'. Toque em "Tudo" pra ver o histórico completo.';
+  }
+  if(tipo==='empatado'){
+    titulo='💰 Dinheiro empatado'; resumo=`${est.length} carro(s) na garagem • total ${brl(sum(est.map(x=>x.total)))}`;
+    corpo = est.sort((a,b)=>b.total-a.total).map(x=>linhaCarroMini(x.c, brl(x.total), `Compra ${brl(x.c.valorCompra)} + gastos ${brl(x.gastos)}${x.dias!=null?' • '+x.dias+' dias':''}`)).join('');
+  }
+  if(tipo==='previsto'){
+    titulo='📈 Lucro previsto'; resumo='Se vender pelo preço previsto hoje';
+    corpo = est.sort((a,b)=>(b.lucro||0)-(a.lucro||0)).map(x=>linhaCarroMini(x.c, x.lucro!=null?brl(x.lucro):'—', x.venda!=null?`Venda prev. ${brl(x.venda)} • investido ${brl(x.total)} • ${pct(x.roi)}`:'Sem FIPE nem preço de anúncio', x.lucro==null?'':(x.lucro>=0?'pos':'neg'))).join('');
+  }
+  if(tipo==='parado'){
+    titulo='🏦 Quanto o dinheiro parado deixa de render'; resumo=`Comparando com a Selic ${String(SELIC.v).replace('.',',')}% ao ano`;
+    corpo = est.sort((a,b)=>b.parado-a.parado).map(x=>linhaCarroMini(x.c, brl(x.parado), `${brl(x.total)} parado há ${x.dias||0} dias`)).join('');
+  }
+  if(tipo==='hora'){
+    titulo='⏱️ Lucro por hora — '+per; resumo='Horas lançadas ou estimadas pelas idas';
+    corpo = vend.map(x=>linhaCarroMini(x.c, x.porHora!=null?brl(x.porHora)+'/h':'—', `${fmtIn(Math.round(x.horas*10)/10)||0} h • lucro ${brl(x.lucro)}`)).join('');
+    vazio='Precisa de carros vendidos com horas ou idas lançadas.';
+  }
+  if(tipo==='km'){
+    const ls = lancsPeriodo().filter(l=>l.tipo==='km');
+    titulo='⛽ Deslocamentos — '+per; resumo=`${ls.length} ida(s) • ${Math.round(sum(ls.map(l=>num(l.km)*(l.idaVolta?2:1))))} km • ${brl(sum(ls.map(l=>l.valor)),true)}`;
+    corpo = listaLanc(ls); vazio='Nenhuma ida lançada '+per+'.';
+  }
+  if(tipo==='reforma'){
+    const ls = lancsPeriodo().filter(l=>l.tipo!=='km' && CATS[l.categoria] && CATS[l.categoria].reparo);
+    titulo='🧾 Gasto com reforma — '+per; resumo=`${ls.length} lançamento(s) • ${brl(sum(ls.map(l=>l.valor)),true)}`;
+    corpo = listaLanc(ls); vazio='Nenhum gasto de reforma '+per+'.';
+  }
+  if(tipo==='cat'){
+    const ls = lancsPeriodo().filter(l=>(l.tipo==='km'?'km':(l.categoria||'outros'))===arg);
+    titulo=(CATS[arg]?CATS[arg].i+' '+CATS[arg].n:arg)+' — '+per; resumo=`${ls.length} lançamento(s) • ${brl(sum(ls.map(l=>l.valor)),true)}`;
+    corpo = listaLanc(ls);
+  }
+  if(tipo==='mes'){
+    const nomesM = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    const vs = carros.filter(c=>c.status==='vendido' && (c.dataVenda||'').slice(0,7)===arg).map(c=>Object.assign({c}, totais(c)));
+    titulo='📅 Vendas de '+nomesM[+arg.slice(5)-1]; resumo=`${vs.length} carro(s) • lucro ${brl(sum(vs.map(x=>x.lucro)))}`;
+    corpo = vs.map(x=>linhaCarroMini(x.c, brl(x.lucro), `Vendido ${fmtData(x.c.dataVenda)} por ${brl(x.venda)}`, x.lucro>=0?'pos':'neg')).join('');
+    vazio='Nenhuma venda nesse mês.';
+  }
+  if(tipo==='forn'){
+    const k = norm(arg).replace(/\b(ltda|me|eireli|epp|sa|s\/a)\b\.?/g,'').replace(/\s+/g,' ').trim();
+    const ls = lancs.filter(l=>l.fornecedor && norm(l.fornecedor).replace(/\b(ltda|me|eireli|epp|sa|s\/a)\b\.?/g,'').replace(/\s+/g,' ').trim()===k);
+    titulo='👷 '+esc(arg); resumo=`${ls.length} lançamento(s) • ${brl(sum(ls.map(l=>l.valor)),true)} no total`;
+    corpo = listaLanc(ls);
+  }
+  abrirModal(`<h2>${titulo}</h2><div class="hint" style="margin-bottom:8px">${resumo}</div>
+    <div class="card" style="padding:4px 12px">${corpo || `<div class="loading" style="padding:14px 0">${vazio}</div>`}</div>
+    <div class="hint">Toque num carro pra abrir, ou num lançamento pra corrigir.</div>
+    <button class="btn btn-outline" onclick="fecharModal()">Fechar</button>`);
 }
 
 /* ================= LISTA DE CARROS ================= */
