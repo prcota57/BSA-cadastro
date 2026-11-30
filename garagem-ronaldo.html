@@ -293,6 +293,8 @@
         <button data-p="tudo" onclick="setPeriodo('tudo')">Tudo</button>
       </div>
     </div>
+    <div class="sec-title">🚗 Na garagem <small>compra + gastos</small></div>
+    <div id="naGaragem"></div>
     <div class="grid2">
       <div class="stat tap" onclick="verPainel('empatado')"><div class="l">💰 Dinheiro empatado</div><div class="v num" id="stEmpatado">R$ 0</div><div class="s" id="stEmpatadoS">em carros não vendidos</div></div>
       <div class="stat tap" onclick="verPainel('previsto')"><div class="l">📈 Lucro previsto</div><div class="v num" id="stPrevisto">R$ 0</div><div class="s">nos carros em estoque</div></div>
@@ -450,7 +452,7 @@ const firebaseConfig = {
   messagingSenderId: "455452879388",
   appId: "1:455452879388:web:7135d93c116b2fe7cfcdd9"
 };
-const VERSAO = '2026-11-30 07:48';   // atualize a cada publicação
+const VERSAO = '2026-11-30 07:55';   // atualize a cada publicação
 const COL_CARROS = 'garagemCarrosRonaldo';
 const COL_LANC   = 'garagemLancamentosRonaldo';
 const COL_FOTOS  = 'garagemFotosRonaldo';
@@ -729,7 +731,16 @@ function renderPainel(){
   const estoque = carros.filter(c=>c.status==='reparo'||c.status==='venda');
   const te = estoque.map(c=>Object.assign({c}, totais(c)));
   $('stEmpatado').textContent = brlShort(sum(te.map(x=>x.total)));
-  $('stEmpatadoS').textContent = `em ${estoque.length} carro${estoque.length===1?'':'s'} não vendido${estoque.length===1?'':'s'}`;
+  $('stEmpatadoS').textContent = `compra ${brlShort(sum(estoque.map(c=>num(c.valorCompra))))} + gastos ${brlShort(sum(te.map(x=>x.gastos)))}`;
+  $('naGaragem').innerHTML = te.length ? te.map(x=>{ const c=x.c; return `<div class="card tap" onclick="abrirDetalhe('${c._id}')">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><b style="font-family:'Space Grotesk'; font-size:16px">${esc(nomeCarro(c))}</b><span class="pill ${STATUS[c.status].cls}">${STATUS[c.status].n}</span></div>
+      <div class="kpis" style="margin-top:10px">
+        <div class="kpi"><div class="l">🚗 Compra</div><div class="v">${brl(c.valorCompra)}</div></div>
+        <div class="kpi"><div class="l">🧾 Gastos</div><div class="v">${brl(x.gastos)}</div></div>
+        <div class="kpi" style="background:var(--car); border-color:var(--car); color:#fff"><div class="l" style="color:#ccc">Total</div><div class="v">${brl(x.total)}</div></div>
+      </div>
+      <div class="hint" style="margin-top:8px">${x.venda!=null?`🎯 Venda prevista ${brl(x.venda)} • Lucro previsto <b class="${x.lucro>=0?'pos':'neg'}">${brl(x.lucro)}</b>`:'Busque a FIPE ou coloque o preço de anúncio pra ver o lucro previsto'}${x.dias!=null?' • '+x.dias+' dias':''}</div>
+    </div>`; }).join('') + (te.length>1?`<div class="hint" style="margin:-2px 4px 8px">Somando: compra ${brl(sum(estoque.map(c=>num(c.valorCompra))))} + gastos ${brl(sum(te.map(x=>x.gastos)))} = <b>${brl(sum(te.map(x=>x.total)))}</b></div>`:'') : '<div class="card loading">Nenhum carro na garagem agora. Cadastre em Carros ou pela aba Leilão.</div>';
   const prev = sum(te.filter(x=>x.lucro!=null).map(x=>x.lucro));
   $('stPrevisto').textContent = brlShort(prev);
   $('stPrevisto').className = 'v num '+(prev>=0?'pos':'neg');
